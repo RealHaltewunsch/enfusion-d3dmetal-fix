@@ -1,20 +1,25 @@
 # Arma Reforger on Mac with CrossOver (D3DMetal): graphics fix
 
-A `dxgi.dll` for Arma Reforger under CrossOver on Apple Silicon Macs. It fixes two D3DMetal problems:
+A `dxgi.dll` for Arma Reforger under CrossOver on Apple Silicon Macs. It addresses these D3DMetal issues:
 
 1. **The game does not start** (`Adapter 0 (AMD Compatibility Mode) failed to provide some output`).
 2. **Giant stretched polygons** around characters and noisy textures. D3DMetal resolves
    `D3D12_APPEND_ALIGNED_ELEMENT` vertex input offsets wrongly, so bone weights/indices and UVs are
    fetched from the wrong bytes. The DLL resolves the offsets per D3D12 rules and passes explicit
    values. Game shaders and files are not modified.
+3. **Startup crash in `D3D12CreateDevice` with D3DMetal 4.0 beta 4.**
+   Arma continues to use the wrapped adapter for display enumeration. The hook passes
+   the underlying DXGI adapter to D3DMetal when creating the D3D12 device.
+   This also works with `ENF_INPUT_LAYOUT_FIX=0`, which only disables the vertex-layout fix.
+   On D3DMetal 4.0 beta 4, the original hook may still report that it does not recognize
+   the device's vtable.
 
 *Русская версия ниже.*
 
 **Requirements:** Apple Silicon Mac, CrossOver with the D3DMetal backend (tested: CrossOver 26.2,
 D3DMetal 3.0), a bottle with Windows Steam and Arma Reforger.
 
-**Install:** download `enfusion-d3dmetal-fix-1.0.zip` from
-[Releases](https://github.com/BlenderRUS/enfusion-d3dmetal-fix/releases), copy `dxgi.dll` into
+**Install:** build this branch with `./build.sh` and copy `dist/dxgi.dll` into
 `.../steamapps/common/Arma Reforger/`, set the bottle's graphics to D3DMetal, and either start the
 game with `run-reforger.sh` (it passes `--dll dxgi=n,b`) or add `dxgi` as *Native, then Builtin* in
 the bottle's Wine Configuration → Libraries.

@@ -538,6 +538,10 @@ public:
 // Adapter Wrapper - Intercepts EnumOutputs
 // ============================================================================
 
+// Only this proxy responds to the private interface used to unwrap adapters.
+static const IID IID_EnfusionNativeAdapter =
+    {0x204c7d4a, 0x7d58, 0x48a3, {0xb2, 0x13, 0x8c, 0x5d, 0x44, 0xcf, 0x32, 0x10}};
+
 class AdapterWrapper : public IDXGIAdapter4 {
 private:
     IDXGIAdapter* m_realAdapter;
@@ -556,6 +560,10 @@ public:
     // IUnknown
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject) override {
         if (!ppvObject) return E_POINTER;
+
+        if (riid == IID_EnfusionNativeAdapter) {
+            return m_realAdapter->QueryInterface(__uuidof(IDXGIAdapter), ppvObject);
+        }
         
         if (riid == __uuidof(IUnknown) ||
             riid == __uuidof(IDXGIObject) ||
@@ -1116,7 +1124,7 @@ BOOL LoadRealDXGI() {
 extern "C" {
 
 HRESULT WINAPI Hook_CreateDXGIFactory(REFIID riid, void** ppFactory) {
-    InstallInputLayoutFix();
+    InstallD3D12CreateDeviceHook();
     Log("CreateDXGIFactory called");
     
     if (!LoadRealDXGI() || !g_realCreateDXGIFactory) {
@@ -1137,7 +1145,7 @@ HRESULT WINAPI Hook_CreateDXGIFactory(REFIID riid, void** ppFactory) {
 }
 
 HRESULT WINAPI Hook_CreateDXGIFactory1(REFIID riid, void** ppFactory) {
-    InstallInputLayoutFix();
+    InstallD3D12CreateDeviceHook();
     Log("CreateDXGIFactory1 called");
     
     if (!LoadRealDXGI() || !g_realCreateDXGIFactory1) {
@@ -1158,7 +1166,7 @@ HRESULT WINAPI Hook_CreateDXGIFactory1(REFIID riid, void** ppFactory) {
 }
 
 HRESULT WINAPI Hook_CreateDXGIFactory2(UINT Flags, REFIID riid, void** ppFactory) {
-    InstallInputLayoutFix();
+    InstallD3D12CreateDeviceHook();
     Log("CreateDXGIFactory2 called with flags %u", Flags);
     
     if (!LoadRealDXGI() || !g_realCreateDXGIFactory2) {

@@ -218,17 +218,27 @@ static void HookDevice(void* device) {
 }
 
 static HRESULT WINAPI Hook_D3D12CreateDevice(IUnknown* adapter, D3D_FEATURE_LEVEL level, REFIID riid, void** ppDevice) {
-    HRESULT hr = g_realD3D12CreateDevice(adapter, level, riid, ppDevice);
+    // D3DMetal 4 expects its own adapter object, while Enfusion uses the
+    // wrapper to enumerate display modes. Preserve both at their API boundary.
+    ComPtr<IDXGIAdapter> nativeAdapter;
+    if (adapter) {
+        HRESULT unwrap = adapter->QueryInterface(IID_EnfusionNativeAdapter,
+                                                  reinterpret_cast<void**>(nativeAdapter.GetAddressOf()));
+        if (SUCCEEDED(unwrap) && nativeAdapter) {
+            Log("[d3d12] passing native adapter %p for wrapper %p", nativeAdapter.Get(), adapter);
+        }
+    }
+    HRESULT hr = g_realD3D12CreateDevice(nativeAdapter ? nativeAdapter.Get() : adapter,
+                                        level, riid, ppDevice);
     if (SUCCEEDED(hr) && ppDevice && *ppDevice) HookDevice(*ppDevice);
     return hr;
 }
 
 // Redirects the game's import of d3d12.dll!D3D12CreateDevice (Enfusion imports it by ordinal).
-static void InstallInputLayoutFix() {
+static void InstallD3D12CreateDeviceHook() {
     static bool done = false;
     if (done) return;
     done = true;
-    if (!InputLayoutFixEnabled()) return;
     HMODULE d3d12 = GetModuleHandleA("d3d12.dll");
     if (!d3d12) d3d12 = LoadLibraryA("d3d12.dll");
     if (d3d12) g_realD3D12CreateDevice = (PFN_D3D12_CREATE_DEVICE_RAW)GetProcAddress(d3d12, "D3D12CreateDevice");
